@@ -158,6 +158,24 @@
         "signature_field": "l1_signature",
         "wallet_fields": []
       }
+    },
+    "armonia": {
+      "signature_type": "secp",
+      "wallet_signing": "antelope_k1_message",
+      "bind": {
+        "action": "bindarm",
+        "address_field": "address",
+        "signature_field": "signature",
+        "wallet_fields": [
+          "l2_pubkey"
+        ]
+      },
+      "execute": {
+        "action": "pusharm",
+        "address_field": "address",
+        "signature_field": "signature",
+        "wallet_fields": []
+      }
     }
   }
 }
