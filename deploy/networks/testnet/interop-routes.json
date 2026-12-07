@@ -103,7 +103,14 @@
           "l2_pubkey"
         ]
       },
-      "execute": null
+      "execute": {
+        "action": "pushbtc",
+        "address_field": "address",
+        "signature_field": "signature",
+        "wallet_fields": [
+          "msg_header"
+        ]
+      }
     },
     "solana": {
       "signature_type": "ed",
@@ -172,6 +179,24 @@
       },
       "execute": {
         "action": "pusharm",
+        "address_field": "address",
+        "signature_field": "signature",
+        "wallet_fields": []
+      }
+    },
+    "spark": {
+      "signature_type": "secp",
+      "wallet_signing": "spark_identity_message",
+      "bind": {
+        "action": "bindspark",
+        "address_field": "address",
+        "signature_field": "signature",
+        "wallet_fields": [
+          "l2_pubkey"
+        ]
+      },
+      "execute": {
+        "action": "pushspark",
         "address_field": "address",
         "signature_field": "signature",
         "wallet_fields": []
