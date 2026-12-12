@@ -3,6 +3,7 @@
   "signing_protocol": "fullon-interop-v1",
   "routes": {
     "eth": {
+      "account_prefix": "eth",
       "signature_type": "secp",
       "wallet_signing": "eth_personal",
       "bind": {
@@ -47,6 +48,7 @@
       }
     },
     "arb": {
+      "account_prefix": "arb",
       "signature_type": "secp",
       "wallet_signing": "eth_personal",
       "bind": {
@@ -69,6 +71,7 @@
       }
     },
     "tron": {
+      "account_prefix": "trx",
       "signature_type": "secp",
       "wallet_signing": "tron_signed_message",
       "bind": {
@@ -91,6 +94,7 @@
       }
     },
     "btc": {
+      "account_prefix": "btc",
       "signature_type": "secp",
       "wallet_signing": "bitcoin_signed_message",
       "bind": {
@@ -113,6 +117,7 @@
       }
     },
     "solana": {
+      "account_prefix": "sol",
       "signature_type": "ed",
       "wallet_signing": "solana_sign_message",
       "bind": {
@@ -167,6 +172,8 @@
       }
     },
     "armonia": {
+      "account_prefix": "arm",
+      "allow_preferred_account": true,
       "signature_type": "secp",
       "wallet_signing": "antelope_k1_message",
       "bind": {
@@ -185,6 +192,7 @@
       }
     },
     "spark": {
+      "account_prefix": "spk",
       "signature_type": "secp",
       "wallet_signing": "spark_identity_message",
       "bind": {
@@ -200,6 +208,29 @@
         "address_field": "address",
         "signature_field": "signature",
         "wallet_fields": []
+      }
+    },
+    "base": {
+      "account_prefix": "bas",
+      "signature_type": "secp",
+      "wallet_signing": "eth_personal",
+      "bind": {
+        "action": "bindbase",
+        "address_field": "l1_address",
+        "signature_field": "signature",
+        "wallet_fields": [
+          "msg_header",
+          "l1_pubkey",
+          "l2_pubkey"
+        ]
+      },
+      "execute": {
+        "action": "pushbase",
+        "address_field": "address",
+        "signature_field": "signature",
+        "wallet_fields": [
+          "msg_header"
+        ]
       }
     }
   }
