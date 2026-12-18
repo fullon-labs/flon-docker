@@ -104,7 +104,7 @@ docker build --target "$target" -f Dockerfile.build -t "${BUILDER_IMG}" \
 echo "[2/4] Exporting .deb from builder..."
 if [[ $target == source ]]; then
   CONTAINER_ID=$(docker create --memory=8g --memory-swap=8g --cpus=3 \
-    -e "NPROC=$BUILD_JOBS" -e "FLON_NODE_VARIANT=$FLON_NODE_VARIANT" \
+    -e FLON_LIMIT_BUILD=true -e "NPROC=$BUILD_JOBS" -e "FLON_NODE_VARIANT=$FLON_NODE_VARIANT" \
     "$BUILDER_IMG" bash /usr/local/bin/compile-package)
   trap 'docker rm -f "$CONTAINER_ID" >/dev/null 2>&1 || true' EXIT
   limits=$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.NanoCpus}}' "$CONTAINER_ID")
