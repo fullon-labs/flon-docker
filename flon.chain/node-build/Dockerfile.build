@@ -1,5 +1,5 @@
 # Dockerfile.build
-FROM fullon/base:builder AS builder
+FROM fullon/base:builder AS source
 SHELL ["/bin/bash", "-c"]
 
 ARG BRANCH
@@ -24,12 +24,8 @@ RUN if [ "$MODE" = "local" ]; then \
 
 RUN cat ./CMakeLists.txt
 
+COPY compile-package.sh /usr/local/bin/compile-package
+FROM source AS builder
 ARG FLON_NODE_VARIANT=core
 ARG NPROC=1
-RUN mkdir -p build && cd build && \
-    cmake -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
-      -DCMAKE_PREFIX_PATH=/usr/lib/llvm-11 \
-      -DFLON_NODE_VARIANT=${FLON_NODE_VARIANT} .. && \
-    make -j $NPROC package
-
-RUN cp "$(ls -t /fullon/build/flon-core-node_*-ubuntu22.04_amd64.deb | head -n 1)" /fullon.install.deb
+RUN bash /usr/local/bin/compile-package

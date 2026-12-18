@@ -81,7 +81,16 @@ fi
 
 # === Step 1: 编译 .deb 包 ===
 echo "[1/4] Building .deb package using Dockerfile.build..."
-docker build -f Dockerfile.build -t "${BUILDER_IMG}" \
+target=builder
+if [[ ${FLON_LIMIT_BUILD:-false} == true ]]; then
+  target=source
+  [[ $BUILD_JOBS =~ ^[123]$ ]] || { echo "Expected 1–3 build jobs" >&2; exit 1; }
+  awk '/^MemAvailable:/ {ok=($2 >= 12582912)} END {exit !ok}' /proc/meminfo || {
+    echo "Less than 12 GiB available before compile" >&2
+    exit 1
+  }
+fi
+docker build --target "$target" -f Dockerfile.build -t "${BUILDER_IMG}" \
   --build-arg "BRANCH=${BRANCH}" \
   --build-arg "REPO=${REPO}" \
   --build-arg "MODE=${MODE}" \
@@ -93,9 +102,22 @@ docker build -f Dockerfile.build -t "${BUILDER_IMG}" \
 
 # === Step 2: 提取 .deb 包 ===
 echo "[2/4] Exporting .deb from builder..."
-CONTAINER_ID=$(docker create "${BUILDER_IMG}")
+if [[ $target == source ]]; then
+  CONTAINER_ID=$(docker create --memory=8g --memory-swap=8g --cpus=3 \
+    -e "NPROC=$BUILD_JOBS" -e "FLON_NODE_VARIANT=$FLON_NODE_VARIANT" \
+    "$BUILDER_IMG" bash /usr/local/bin/compile-package)
+  trap 'docker rm -f "$CONTAINER_ID" >/dev/null 2>&1 || true' EXIT
+  limits=$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.NanoCpus}}' "$CONTAINER_ID")
+  echo "Builder memory, memory+swap, NanoCPUs: $limits"
+  [[ $limits == "8589934592 8589934592 3000000000" ]] || exit 1
+  docker start -a "$CONTAINER_ID"
+  [[ $(docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' "$CONTAINER_ID") == '0 false' ]] || exit 1
+else
+  CONTAINER_ID=$(docker create "${BUILDER_IMG}")
+fi
 docker cp "${CONTAINER_ID}:/fullon.install.deb" ./fullon.install.deb
 docker rm "${CONTAINER_ID}"
+trap - EXIT
 
 if [ "${EXPORT_DEB}" = "true" ]; then
   EXPORTED_DEB="${DEB_NAME}_${FULLON_VERSION}_amd64.deb"

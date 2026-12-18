@@ -44,7 +44,7 @@ print("Telegram confirmed delivery, message ID", message["message_id"])
 
 pipeline {
     agent {
-        label 'a3'
+        label 'cisum-hk-tc-hufu'
     }
 
     options {
@@ -62,15 +62,21 @@ pipeline {
             description: 'Existing flon-core release tag to build and publish (for example: v0.6.6)',
             trim: true
         )
+        booleanParam(
+            name: 'PUBLISH_RELEASE',
+            defaultValue: false,
+            description: 'Publish manual builds to GHCR and notify Telegram. Matching tag webhooks publish automatically.'
+        )
         string(
             name: 'BUILD_JOBS',
-            defaultValue: '8',
-            description: 'Parallel Make jobs for both node packages',
+            defaultValue: '3',
+            description: 'Parallel Make jobs for both node packages (1–3)',
             trim: true
         )
     }
 
     environment {
+        FLON_LIMIT_BUILD = 'true'
         FLON_LOAD_USER_ENV = 'false'
         MODE = 'git'
         NODE_IMG_HEADER = 'ghcr.io/fullon-labs/'
@@ -93,12 +99,15 @@ pipeline {
                         error("Invalid RELEASE_TAG: ${releaseTag}. Expected a tag such as v0.6.6 or v0.6.6-rc.1")
                     }
 
-                    def buildJobs = params.BUILD_JOBS?.trim() ?: '8'
+                    def buildJobs = params.BUILD_JOBS?.trim() ?: '3'
                     if (!(buildJobs ==~ /[1-9][0-9]*/) || !buildJobs.isInteger()) {
                         error('BUILD_JOBS must be a positive integer')
                     }
 
-                    env.BUILD_JOBS = buildJobs
+                    env.BUILD_JOBS = buildJobs.toInteger() > 3 ? '3' : buildJobs
+                    env.DO_PUBLISH = (params.PUBLISH_RELEASE == true ||
+                        env.GITHUB_REF == "refs/tags/${releaseTag}").toString()
+                    echo "Effective Make jobs: ${env.BUILD_JOBS}"
                     env.FULLON_BRANCH = releaseTag
                     env.FULLON_VERSION = releaseTag
                     env.CORE_IMAGE = "${env.NODE_IMG_HEADER}floncore/flon-node:${releaseTag}"
@@ -117,6 +126,7 @@ pipeline {
         }
 
         stage('Validate publish credentials') {
+            when { expression { env.DO_PUBLISH == 'true' } }
             steps {
                 withCredentials([
                     usernamePassword(
@@ -169,6 +179,7 @@ pipeline {
         }
 
         stage('Publish tagged image') {
+            when { expression { env.DO_PUBLISH == 'true' } }
             steps {
                 withCredentials([
                     usernamePassword(
@@ -193,11 +204,13 @@ pipeline {
     post {
         always {
             script {
-                notifyTelegram('production release', params.RELEASE_TAG, '-4166428888')
+                if (env.DO_PUBLISH == 'true') {
+                    notifyTelegram('production release', params.RELEASE_TAG, '-4166428888')
+                }
             }
         }
         success {
-            echo "Release completed: ${env.CORE_IMAGE} and ${env.HISTORY_IMAGE}"
+            echo "Build completed (publish=${env.DO_PUBLISH}): ${env.CORE_IMAGE} and ${env.HISTORY_IMAGE}"
         }
         failure {
             echo 'Release failed. Check tag validation, compilation, archived package, and registry publishing logs.'
