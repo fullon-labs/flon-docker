@@ -1,6 +1,6 @@
 pipeline {
     agent {
-        label 'a3'
+        label 'a1'
     }
 
     options {
