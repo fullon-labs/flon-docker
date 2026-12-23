@@ -44,7 +44,7 @@ print("Telegram confirmed delivery, message ID", message["message_id"])
 
 pipeline {
     agent {
-        label 'a3'
+        label 'a1'
     }
 
     options {
@@ -52,7 +52,7 @@ pipeline {
         disableConcurrentBuilds()
         skipDefaultCheckout(true)
         timestamps()
-        timeout(time: 120, unit: 'MINUTES')
+        timeout(time: 240, unit: 'MINUTES')
     }
 
     parameters {
@@ -66,6 +66,9 @@ pipeline {
 
     environment {
         DOCKER_IMG = 'floncore/funod'
+        BUILD_JOBS = '15'
+        FLON_LIMIT_BUILD = 'true'
+        FLON_NODE_VARIANT = 'core'
         FLON_LOAD_USER_ENV = 'false'
         MODE = 'git'
         NODE_IMG_HEADER = 'local/'
@@ -105,9 +108,17 @@ pipeline {
                 dir('flon.chain/node-build') {
                     sh '''
                         set -eu
+                        test "$NODE_NAME" = a1
+                        test "$JOB_NAME" = floncore-main-build
+                        test "$OUTPUT_IMAGE" = "local/floncore/funod:ci-$BUILD_NUMBER"
+                        test "$(nproc)" -ge "$BUILD_JOBS"
+                        # a1's limited builder supports 15 jobs. The generic builder caps at 3.
+                        builder=/etc/jenkins-a1/flon-core/build.sh
+                        echo "1bc012a8f159b86a9eb465d2dcdabb053fd9ba7bbe62da1f25bb29c8e7594f6c  $builder" | sha256sum -c -
                         mkdir -p "${WORKSPACE}/.jenkins-home"
-                        HOME="${WORKSPACE}/.jenkins-home" ./build.sh
+                        HOME="${WORKSPACE}/.jenkins-home" bash "$builder"
                         docker image inspect "${OUTPUT_IMAGE}" >/dev/null
+                        docker run --pull never --rm --network none --read-only --memory=512m --cpus=1 --cap-drop ALL --security-opt no-new-privileges --entrypoint funod "$OUTPUT_IMAGE" --full-version
                     '''
                 }
             }
@@ -121,7 +132,7 @@ pipeline {
             }
         }
         success {
-            echo "Build completed. Image remains local on a3: ${env.OUTPUT_IMAGE}"
+            echo "Build completed. Image remains local on a1: ${env.OUTPUT_IMAGE}"
         }
         failure {
             echo 'Build failed before any registry push was attempted.'
