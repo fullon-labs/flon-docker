@@ -129,7 +129,9 @@ docker compose --env-file .env -f compose.common.yaml up -d --force-recreate
 
 ## 启用 Interop
 
-以下以 `v0.9.4` history 节点为例。在 `deploy/` 中叠加
+新版路由文件要求先升级 Relayer 到 v0.9.12。旧版本回滚时请同时恢复原路由文件。BTC 的 `allowed_networks` 默认仅允许 `mainnet`，测试网示例另允许 `regtest`。
+
+以下以 `v0.9.12` history 节点为例。在 `deploy/` 中叠加
 `compose.interop.yaml`，它会启用 `eosio::interop_relayer_api_plugin`，并按
 `FLON_NETWORK` 只读挂载对应的 `interop-routes.json`。
 
@@ -166,7 +168,7 @@ docker compose --env-file "$example/.env" -f compose.history.yaml \
   -f compose.interop.yaml -f "$example/compose.yaml" up -d
 ```
 
-主网和测试网示例均使用 history 镜像 v0.9.4。RPC 和 history WebSocket 默认
+主网和测试网示例均使用 history 镜像 v0.9.12。RPC 和 history WebSocket 默认
 仅发布到回环地址，P2P 使用网络模板中的端口。两套示例的端口互不冲突。
 
 ### Nginx 公网入口
