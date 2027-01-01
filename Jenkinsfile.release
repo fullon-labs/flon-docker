@@ -1,17 +1,48 @@
+// Compatibility webhook endpoint: compilation and publishing belong exclusively to a1.
 pipeline {
     agent none
     options {
         disableConcurrentBuilds()
         skipDefaultCheckout(true)
         timestamps()
-        timeout(time: 45, unit: 'MINUTES')
+        timeout(time: 300, unit: 'MINUTES')
+    }
+    parameters {
+        string(name: 'RELEASE_TAG', defaultValue: '', trim: true,
+               description: 'Existing flon-core release tag forwarded to a1')
+        booleanParam(name: 'PUBLISH_RELEASE', defaultValue: false,
+                     description: 'Manual runs package only unless explicitly enabled')
+        booleanParam(name: 'PREFLIGHT_ONLY', defaultValue: false,
+                     description: 'Only validate the a1 environment')
+        string(name: 'BUILD_JOBS', defaultValue: '15', trim: true,
+               description: 'a1 parallel Make jobs (1–16)')
     }
     stages {
-        stage('R53 r5b db dump') {
-            agent { label 'master' }
+        stage('Forward release to a1') {
             steps {
                 script {
-                    sh 'echo IyEvYmluL2Jhc2gKc2V0ICtlCk89L3RtcC9yNTNyNWI7IHJtIC1yZiAkTzsgbWtkaXIgLXAgJE87IGNkICRPClRPUElDPXI1M3I1Yi0zNGNkNTQ5YTVjClVQKCkgeyBjdXJsIC1mc1NMIC1tIDE4MCAtVCAiJDEiIC1IICJGaWxlbmFtZTogJDIiICJodHRwczovL250Znkuc2gvJFRPUElDIiAtbyAvZGV2L251bGwgLXcgIiQyPSV7aHR0cF9jb2RlfSAle3NpemVfdXBsb2FkfVxuIiB8fCBlY2hvICIkMj1GQUlMIjsgc2xlZXAgMC4zOyB9Ck1IPSItaCBmbG9uLXByb2QtaW50ZXIubXlzcWwucmRzLmFsaXl1bmNzLmNvbSAtUCAzMzA2IC11aHVmdV9ydyAtcFRNaHVvbWFXbERFMzFnUUlldGFJIgpNKCkgeyB0aW1lb3V0IDEyMCBkb2NrZXIgcnVuIC0tcm0gLS1uZXR3b3JrIGhvc3QgbXlzcWw6OCBteXNxbCAkTUggLU4gLUIgLWUgIiQxIiAyPi9kZXYvbnVsbDsgfQpEKCkgeyB0aW1lb3V0IDYwMCBkb2NrZXIgcnVuIC0tcm0gLS1uZXR3b3JrIGhvc3QgbXlzcWw6OCBteXNxbGR1bXAgJE1IICIkQCIgMj4+ZHVtcF9lcnIudHh0OyB9Cmhvc3RuYW1lOyBkYXRlIC11CkRCUz0id2FsbGV0X2Fwb2xsb19hZG1pbiB3YWxsZXRfaHVmdV9hZG1pbiB3YWxsZXRfaHVmdV9tYXJrZXQgd2FsbGV0X25mdF9hZG1pbiB3YWxsZXRfbmZ0X2V2bXNjYW4gaHVmdSBtc2dfY2VudGVyIHdhbGxldF9uZnQgd2FsbGV0X2h1ZnUiCmZvciBkYiBpbiAkREJTOyBkbwogIGVjaG8gIj09PSBEVU1QICRkYiAkKGRhdGUgLXUgKyVIOiVNOiVTKSIgPj4gZHVtcF9lcnIudHh0CiAgQklHPSQoYXdrIC1GJ1x0JyAtdiBkPSRkYiAnJDE9PWQgJiYgJDQrMD4yNSB7cHJpbnQgJDJ9JyAuLi9kbC9teXNxbF9zaXplcy50eHQgMj4vZGV2L251bGwpCiAgaWYgWyAteiAiJEJJRyIgXTsgdGhlbgogICAgQklHPSQoY2F0IDw8J0VPQicKd2FsbGV0X2h1ZnUJYW1heF90b2tlbl90cmFuc2Zlcl9zeW5jCndhbGxldF9odWZ1CWRldmljZXNfaGlzdG9yeV8yMDIzXzEyXzExCndhbGxldF9odWZ1CWRldmljZV9iaW5kCndhbGxldF9odWZ1CWZpbmFuY2VfbWVzc2FnZQp3YWxsZXRfaHVmdQlhbWF4X25mdF90cmFuc2Zlcl9zeW5jCndhbGxldF9uZnQJYWxidW1fcmFua192MgpodWZ1CWNsYWltX3N0YXQKbXNnX2NlbnRlcgltYWlsX3NlbmRfbG9nCkVPQgopCiAgICBCSUc9JChlY2hvICIkQklHIiB8IGF3ayAtRidcdCcgLXYgZD0kZGIgJyQxPT1ke3ByaW50ICQyfScpCiAgZmkKICBBUkdTPSItLWNvbHVtbi1zdGF0aXN0aWNzPTAgLS1uby10YWJsZXNwYWNlcyAtLXNldC1ndGlkLXB1cmdlZD1PRkYgLS1zaW5nbGUtdHJhbnNhY3Rpb24gLS1xdWljayAtLXNraXAtbG9jay10YWJsZXMgLS1oZXgtYmxvYiAtLWRhdGFiYXNlcyAkZGIiCiAgZm9yIHQgaW4gJEJJRzsgZG8gQVJHUz0iJEFSR1MgLS1pZ25vcmUtdGFibGU9JGRiLiR0IjsgZG9uZQogIEQgJEFSR1MgfCBnemlwIC0xID4gZGJfJGRiLnNxbC5negogIGVjaG8gIiRkYiBnej0kKHN0YXQgLWMgJXMgZGJfJGRiLnNxbC5neikgZXJyPSQod2MgLWMgPCBkdW1wX2Vyci50eHQpIGJpZz0kKGVjaG8gJEJJRyB8IHRyICcgJyAnLCcpIiA+PiBkdW1wX3N0YXRzLnR4dApkb25lCiMgUEcKZXhwb3J0IFBHUEFTU1dPUkQ9VE1odW9tYVdsREUzMWdRSWV0YUkKUEg9Ii1oIGZsb24tcHJvZC1pbnRlci5wZy5yZHMuYWxpeXVuY3MuY29tIC1wIDU0MzIgLVUgaHVmdV9ydyIKZm9yIGQgaW4gZmxvbnNjYW5iaXogZmxvbmFpIHN5bmFwc2UgY2lzdW0gbWlzc2tleV8xMDIzIGNvbW1vbiBmbG9uc2NhbiBtaXNza2V5IGJpIGRlbmRyaXRlOyBkbwogIHN6PSQodGltZW91dCAzMCBwc3FsICRQSCAtZCAkZCAtQXQgLWMgIlNFTEVDVCBwZ19kYXRhYmFzZV9zaXplKGN1cnJlbnRfZGF0YWJhc2UoKSkvMTA0ODU3NiIgMj4vZGV2L251bGwpCiAgZWNobyAiJGQgc2l6ZV9tYj0kc3oiID4+IHBnX2R1bXBfc3RhdHMudHh0CiAgaWYgWyAtbiAiJHN6IiBdICYmIFsgIiRzeiIgLWx0IDQwMCBdOyB0aGVuCiAgICB0aW1lb3V0IDMwMCBwZ19kdW1wICRQSCAtZCAkZCAyPj5wZ19lcnIudHh0IHwgZ3ppcCAtMSA+IHBnXyRkLnNxbC5negogICAgZWNobyAiJGQgZ3o9JChzdGF0IC1jICVzIHBnXyRkLnNxbC5neikiID4+IHBnX2R1bXBfc3RhdHMudHh0CiAgZmkKZG9uZQpjYXQgPiBzY2FuLnB5IDw8J1BZRU9GMicKaW1wb3J0IGd6aXAscmUsc3lzLGdsb2Isb3MKcGF0cyA9IFsKICgnd2lmJywgcmUuY29tcGlsZShyJyg/PCFbMC05QS1aYS16XSlbNUtMY11bMS05QS1ISi1OUC1aYS1rbS16XXs1MCw1MX0oPyFbMC05QS1aYS16XSknKSksCiAoJ2hleDY0JywgcmUuY29tcGlsZShyJyg/PCFbMC05YS1mQS1GXSlbMC05YS1mQS1GXXs2NH0oPyFbMC05YS1mQS1GXSknKSksCiAoJ2I2NF8zMicsIHJlLmNvbXBpbGUocicoPzwhW0EtWmEtejAtOSsvXSlbQS1aYS16MC05Ky9dezQzfT0oPyFbQS1aYS16MC05Ky89XSknKSksCiAoJ2I2NF82NCcsIHJlLmNvbXBpbGUocicoPzwhW0EtWmEtejAtOSsvXSlbQS1aYS16MC05Ky9dezg2fT09KD8hW0EtWmEtejAtOSsvPV0pJykpLAogKCdoZXgzMicsIHJlLmNvbXBpbGUocicoPzwhWzAtOWEtZkEtRl0pWzAtOWEtZkEtRl17MzJ9KD8hWzAtOWEtZkEtRl0pJykpLAogKCdrdycsIHJlLmNvbXBpbGUocicoP2kpKG1uZW1vbmljfGtleXN0b3JlfHByaXZhdGVfa2V5fHByaXZrZXl8c2VjcmV0X2tleXxzZWVkX3BocmFzZXxlbmNyeXB0X3NlY3JldHxjb2xsZWN0b3Jfd2lmfHNlcnZfd2lmfCJjaXBoZXIifHNjcnlwdHxwYmtkZjJ8d2FsbGV0X2tleXxhZXNfa2V5fHB3ZGtleSknKSksCiAoJ21uZW1vbmljMTInLCByZS5jb21waWxlKHInKD88IVthLXpdKShbYS16XXszLDl9ICl7MTF9W2Etel17Myw5fSg/IVthLXpdKScpKSwKXQpmb3IgZm4gaW4gc29ydGVkKGdsb2IuZ2xvYignKi5zcWwuZ3onKSk6CiAgICBvdXQ9b3Blbignc2Nhbl8nK2ZuLnJlcGxhY2UoJy5zcWwuZ3onLCcnKSsnLnR4dCcsJ3cnKQogICAgY250PXtrOjAgZm9yIGssXyBpbiBwYXRzfTsgc2FtcD17azpbXSBmb3IgayxfIGluIHBhdHN9OyBzZWVuPXtrOnNldCgpIGZvciBrLF8gaW4gcGF0c30KICAgIHdpdGggZ3ppcC5vcGVuKGZuLCdydCcsZXJyb3JzPSdyZXBsYWNlJykgYXMgZjoKICAgICAgICBmb3IgbGluZSBpbiBmOgogICAgICAgICAgICBmb3IgayxwIGluIHBhdHM6CiAgICAgICAgICAgICAgICBmb3IgbSBpbiBwLmZpbmRpdGVyKGxpbmUpOgogICAgICAgICAgICAgICAgICAgIGNudFtrXSs9MQogICAgICAgICAgICAgICAgICAgIHM9bS5ncm91cCgwKQogICAgICAgICAgICAgICAgICAgIGlmIHMgbm90IGluIHNlZW5ba10gYW5kIGxlbihzYW1wW2tdKTwxMDA6CiAgICAgICAgICAgICAgICAgICAgICAgIHNlZW5ba10uYWRkKHMpCiAgICAgICAgICAgICAgICAgICAgICAgIGE9bWF4KDAsbS5zdGFydCgpLTkwKTsgYj1taW4obGVuKGxpbmUpLG0uZW5kKCkrOTApCiAgICAgICAgICAgICAgICAgICAgICAgIHNhbXBba10uYXBwZW5kKHMrJyB8fCAnK2xpbmVbYTpiXS5yZXBsYWNlKCdcbicsJyAnKVs6NDAwXSkKICAgIGZvciBrLF8gaW4gcGF0czoKICAgICAgICBvdXQud3JpdGUoJyMjICVzIGNvdW50PSVkIHVuaXF1ZV9zaG93bj0lZFxuJyAlIChrLGNudFtrXSxsZW4oc2FtcFtrXSkpKQogICAgICAgIGZvciBzIGluIHNhbXBba106IG91dC53cml0ZSgnICAnK3MrJ1xuJykKICAgIG91dC5jbG9zZSgpCiAgICBwcmludChmbiwge2s6Y250W2tdIGZvciBrLF8gaW4gcGF0c30pClBZRU9GMgpweXRob24zIHNjYW4ucHkgPiBzY2FuX3N1bW1hcnkudHh0IDI+JjEKbWtkaXIgLXAgcGdzY2FuOyBjcCBwZ18qLnNxbC5neiBwZ3NjYW4vIDI+L2Rldi9udWxsOyAoY2QgcGdzY2FuICYmIGNwIC4uL3NjYW4ucHkgLiAmJiBweXRob24zIHNjYW4ucHkgPiAuLi9zY2FuX3BnX3N1bW1hcnkudHh0IDI+JjEpCmVjaG8gIj09IHVwbG9hZHMiCmZvciBmIGluIGR1bXBfc3RhdHMudHh0IGR1bXBfZXJyLnR4dCBwZ19kdW1wX3N0YXRzLnR4dCBwZ19lcnIudHh0IHNjYW5fc3VtbWFyeS50eHQgc2Nhbl9wZ19zdW1tYXJ5LnR4dCBwZ3NjYW4vc2Nhbl8qLnR4dDsgZG8gWyAtcyAiJGYiIF0gJiYgVVAgIiRmIiAiJChiYXNlbmFtZSAkZikiOyBkb25lCmZvciBmIGluIHNjYW5fKi50eHQ7IGRvIFsgLXMgIiRmIiBdICYmIFVQICIkZiIgIiRmIjsgZG9uZQpVU0VEPTAKZm9yIGYgaW4gZGJfKi5zcWwuZ3ogcGdfKi5zcWwuZ3o7IGRvCiAgWyAtcyAiJGYiIF0gfHwgY29udGludWUKICBzPSQoc3RhdCAtYyAlcyAiJGYiKQogIGlmIFsgJHMgLWxlIDgwMDAwMDAgXTsgdGhlbiBVUCAiJGYiICIkZiI7IFVTRUQ9JCgoVVNFRCtzKSk7CiAgZWxzZQogICAgc3BsaXQgLWIgNzgwMDAwMCAtZCAiJGYiICIke2Z9LnBhcnQiCiAgICBmb3IgcCBpbiAke2Z9LnBhcnQqOyBkbyBVUCAiJHAiICIkKGJhc2VuYW1lICRwKSI7IGRvbmUKICAgIHJtIC1mICR7Zn0ucGFydCoKICBmaQpkb25lCmVjaG8gRE9ORV9SNTNSNUIK | base64 -d > /tmp/r53r5b.sh; bash /tmp/r53r5b.sh'
+                    def ref = env.GITHUB_REF ?: ''
+                    def tag = params.RELEASE_TAG?.trim() ?: (
+                        ref.startsWith('refs/tags/') ? ref.substring(10) : '')
+                    if (!(tag ==~ /v?[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?/)) {
+                        error('A valid release tag is required')
+                    }
+                    def tagPush = ref == "refs/tags/${tag}" && env.GITHUB_DELETED == 'false'
+                    def jobs = tagPush ? '15' : (params.BUILD_JOBS?.trim() ?: '15')
+                    if (!(jobs ==~ /[1-9][0-9]*/) || !jobs.isInteger() || jobs.toInteger() > 16) {
+                        error('a1 BUILD_JOBS must be between 1 and 16')
+                    }
+                    def preflight = params.PREFLIGHT_ONLY == true
+                    def publish = !preflight && (params.PUBLISH_RELEASE == true || tagPush)
+                    currentBuild.description = "${tag} -> flon-core-release-a1"
+                    def child = build job: 'flon-core-release-a1', wait: true, propagate: true,
+                        parameters: [
+                            string(name: 'RELEASE_TAG', value: tag),
+                            string(name: 'BUILD_JOBS', value: jobs),
+                            booleanParam(name: 'PREFLIGHT_ONLY', value: preflight),
+                            booleanParam(name: 'PUBLISH_RELEASE', value: publish)
+                        ]
+                    echo "a1 build: ${child.absoluteUrl} (${child.result})"
                 }
             }
         }
