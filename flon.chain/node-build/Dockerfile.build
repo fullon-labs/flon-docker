@@ -18,7 +18,7 @@ RUN if [ "$MODE" = "local" ]; then \
     else \
         echo "Building source revision ${SOURCE_REV}"; \
         echo "Building in git clone mode"; \
-        git clone --recursive "$REPO" -b "$BRANCH" . && \
+        git clone --recurse-submodules=':(exclude)unittests/system_contracts' "$REPO" -b "$BRANCH" . && \
         test "$(git rev-parse HEAD)" = "$SOURCE_REV"; \
     fi
 

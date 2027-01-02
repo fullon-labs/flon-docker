@@ -2,7 +2,7 @@
 set -euo pipefail
 mkdir -p build
 cd build
-cmake -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" \
+cmake -DBUILD_TESTS=OFF -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" \
   -DCMAKE_PREFIX_PATH=/usr/lib/llvm-11 \
   -DFLON_NODE_VARIANT="${FLON_NODE_VARIANT}" ..
 # Build the peak-memory translation unit alone under the CI cgroup.
